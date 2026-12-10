@@ -466,6 +466,36 @@
   (assert-equal test
     0
     (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Lua.val lua "x" "1, 2"))
+                     (Lua.get-top lua))
+    "val leaves the stack unchanged for a multi-value expression")
+  (assert-equal test
+    1
+    (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Lua.val lua "x" "1, 2"))
+                     (Lua.get-global lua (cstr "x"))
+                     (Lua.get-int lua -1))
+    "val assigns the first value of a multi-value expression")
+  (assert-equal test
+    1
+    (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Luax.do-in lua "x = 5 function f() end"))
+                     (Lua.push-int lua 99)
+                     (ignore (Lua.val lua "x" "f()"))
+                     (Lua.get-top lua))
+    "val leaves the stack unchanged for an expression with no value")
+  (assert-equal test
+    Lua.TYPE_NIL
+    (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Luax.do-in lua "x = 5 function f() end"))
+                     (Lua.push-int lua 99)
+                     (ignore (Lua.val lua "x" "f()"))
+                     (Lua.get-global lua (cstr "x"))
+                     (Lua.type-of lua -1))
+    "val assigns nil for an expression with no value")
+  (assert-equal test
+    0
+    (Lua.with-lua-do (Lua.libs lua)
                      (for [i 0 20] (ignore (Lua.eval-file lua "test/test.lua")))
                      (Lua.get-top lua))
     "eval-file leaves the stack unchanged")
@@ -479,9 +509,27 @@
   (assert-equal test
     0
     (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Lua.eval-file lua "test/returns.lua"))
+                     (Lua.get-top lua))
+    "eval-file drops the values a file returns")
+  (assert-equal test
+    0
+    (Lua.with-lua-do (Lua.libs lua)
                      (for [i 0 20] (ignore (Luax.do-in lua "x = 42")))
                      (Lua.get-top lua))
     "do-in leaves the stack unchanged")
+  (assert-equal test
+    0
+    (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Luax.do-in lua "return 7"))
+                     (Lua.get-top lua))
+    "do-in drops a returned value")
+  (assert-equal test
+    0
+    (Lua.with-lua-do (Lua.libs lua)
+                     (ignore (Luax.do-in lua "return 1, 2, 3"))
+                     (Lua.get-top lua))
+    "do-in drops every returned value")
   (assert-equal test
     0
     (Lua.with-lua-do (Lua.libs lua)
