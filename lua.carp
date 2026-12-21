@@ -448,9 +448,10 @@ on success or `(Error msg)` with the Lua error message on failure. Leaves the
 stack unchanged in both cases.")
   (sig eval-file (Fn [&Lua &String] (Result String String)))
   (defn eval-file [lua path]
-    (let [res (do-file lua (cstr path))]
+    (let [top (get-top lua)
+          res (do-file lua (cstr path))]
       (if (= res OK)
-        (Result.Success @"")
+        (do (pop lua (- (get-top lua) top)) (Result.Success @""))
         (let-do [err (String.from-cstr-or (to-string lua -1) @"unknown error")]
           (pop lua 1)
           (Result.Error err)))))
@@ -469,17 +470,22 @@ stack unchanged.")
             (pop lua 1))
           count))))
 
-  (doc val "Evaluate the Lua expression `value` and assign the result to the
-global `name`. Returns `OK` on success. On failure the Lua error object is
-discarded, leaving the stack unchanged; use [`Luax.do-in`](#do-in) if you need
-the message.
+  (doc val "Evaluate the Lua expression `value` and assign its first value (nil
+if it has none) to the global `name`. Returns `OK` on success. On failure the
+Lua error object is discarded, leaving the stack unchanged; use
+[`Luax.do-in`](#do-in) if you need the message.
 
 ```
 (Lua.val lua \"pi\" \"3.14159\")
 ```")
   (defn val [lua name value]
-    (let-do [res (Lua.do-string lua (cstr &(fmt "return %s" value)))]
-      (if (= res Lua.OK) (Lua.set-global lua (cstr name)) (Lua.pop lua 1))
+    (let-do [top (Lua.get-top lua)
+             res (Lua.do-string lua (cstr &(fmt "return %s" value)))]
+      (if (= res Lua.OK)
+        (let-do [results (- (Lua.get-top lua) top)]
+          (if (= results 0) (Lua.push-nil lua) (Lua.pop lua (- results 1)))
+          (Lua.set-global lua (cstr name)))
+        (Lua.pop lua 1))
       res))
 
   (doc fun "Define a Lua function from a Carp macro call. `name` becomes a Lua
@@ -866,9 +872,10 @@ on success or `(Error msg)` with the Lua error message on failure. Wraps
 unchanged in both cases.")
   (sig do-in (Fn [&Lua &String] (Result String String)))
   (defn do-in [lua code]
-    (let [res (Lua.do-string lua (cstr code))]
+    (let [top (Lua.get-top lua)
+          res (Lua.do-string lua (cstr code))]
       (if (= res Lua.OK)
-        (Result.Success @"")
+        (do (Lua.pop lua (- (Lua.get-top lua) top)) (Result.Success @""))
         (let-do [err (String.from-cstr-or (Lua.to-string lua -1)
                                           @"unknown error")]
           (Lua.pop lua 1)
