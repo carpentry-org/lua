@@ -1,4 +1,4 @@
-(load "https://github.com/carpentry-org/lua@0.5.1")
+(load "https://github.com/carpentry-org/lua@0.5.2")
 
 (Lua.setup "lua")
 
